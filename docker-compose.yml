@@ -1,0 +1,68 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    volumes:
+      - qdrant-data:/qdrant/storage
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/6333;
+          printf 'GET /readyz HTTP/1.0\r\n\r\n' >&3;
+          read -r status <&3;
+          [[ $$status == *' 200 '* ]]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    build: ./backend
+    environment:
+      DOCUMIND_DATA_DIR: /app/AppData
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      GEMINI_GENERATION_MODEL: ${GEMINI_GENERATION_MODEL:-gemini-2.5-flash}
+      MIN_RELEVANCE_SCORE: ${MIN_RELEVANCE_SCORE:-0.32}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      DOCUMIND_ENV: ${DOCUMIND_ENV:-development}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
+      JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-60}
+      DOCUMIND_ADMIN_EMAIL: ${DOCUMIND_ADMIN_EMAIL:-}
+      DOCUMIND_ADMIN_PASSWORD: ${DOCUMIND_ADMIN_PASSWORD:-}
+      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000","http://127.0.0.1:3000"]}'
+    volumes:
+      - backend-data:/app/AppData
+    ports:
+      - "127.0.0.1:${DOCUMIND_BACKEND_PORT:-8000}:8000"
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8000
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+    ports:
+      - "127.0.0.1:${DOCUMIND_FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  qdrant-data:
+  backend-data:

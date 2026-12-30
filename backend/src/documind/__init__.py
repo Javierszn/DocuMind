@@ -1,0 +1,1 @@
+"""DocuMind document knowledge assistant."""

@@ -1,0 +1,15 @@
+.venv/
+.env
+.env.*
+!.env.example
+AppData/
+node_modules/
+.next/
+.agents/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.tsbuildinfo
+next-env.d.ts
